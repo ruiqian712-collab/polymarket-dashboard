@@ -1,0 +1,1157 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PolyDash - Prediction Market Analytics Dashboard</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        :root {
+            --bg-primary: #0a0e17;
+            --bg-secondary: #111827;
+            --bg-card: #1a1f2e;
+            --bg-card-hover: #232838;
+            --text-primary: #f0f4f8;
+            --text-secondary: #94a3b8;
+            --accent-blue: #3b82f6;
+            --accent-green: #10b981;
+            --accent-red: #ef4444;
+            --accent-purple: #8b5cf6;
+            --accent-orange: #f59e0b;
+            --border-color: #2d3748;
+            --gradient-1: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            --gradient-2: linear-gradient(135deg, #f093fb 0%, #f5576c 100%);
+            --gradient-3: linear-gradient(135deg, #4facfe 0%, #00f2fe 100%);
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+            background: var(--bg-primary);
+            color: var(--text-primary);
+            min-height: 100vh;
+            overflow-x: hidden;
+        }
+
+        .bg-animation {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: -1;
+            overflow: hidden;
+        }
+
+        .bg-animation::before {
+            content: '';
+            position: absolute;
+            top: -50%;
+            left: -50%;
+            width: 200%;
+            height: 200%;
+            background: radial-gradient(circle at 20% 50%, rgba(59, 130, 246, 0.08) 0%, transparent 50%),
+                        radial-gradient(circle at 80% 80%, rgba(139, 92, 246, 0.06) 0%, transparent 50%),
+                        radial-gradient(circle at 50% 10%, rgba(16, 185, 129, 0.05) 0%, transparent 50%);
+            animation: bgRotate 30s linear infinite;
+        }
+
+        @keyframes bgRotate {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        .navbar {
+            background: rgba(17, 24, 39, 0.8);
+            backdrop-filter: blur(20px);
+            border-bottom: 1px solid var(--border-color);
+            padding: 1rem 2rem;
+            position: sticky;
+            top: 0;
+            z-index: 1000;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .logo {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            font-size: 1.5rem;
+            font-weight: 700;
+            background: var(--gradient-1);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+
+        .logo i {
+            font-size: 1.8rem;
+            -webkit-text-fill-color: initial;
+            color: var(--accent-blue);
+        }
+
+        .nav-links {
+            display: flex;
+            gap: 2rem;
+            align-items: center;
+        }
+
+        .nav-links a {
+            color: var(--text-secondary);
+            text-decoration: none;
+            font-weight: 500;
+            transition: color 0.3s;
+            position: relative;
+        }
+
+        .nav-links a:hover, .nav-links a.active {
+            color: var(--text-primary);
+        }
+
+        .nav-links a.active::after {
+            content: '';
+            position: absolute;
+            bottom: -8px;
+            left: 0;
+            width: 100%;
+            height: 2px;
+            background: var(--accent-blue);
+            border-radius: 2px;
+        }
+
+        .live-indicator {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            background: rgba(16, 185, 129, 0.15);
+            color: var(--accent-green);
+            padding: 6px 14px;
+            border-radius: 20px;
+            font-size: 0.85rem;
+            font-weight: 600;
+        }
+
+        .live-dot {
+            width: 8px;
+            height: 8px;
+            background: var(--accent-green);
+            border-radius: 50%;
+            animation: pulse 2s infinite;
+        }
+
+        @keyframes pulse {
+            0%, 100% { opacity: 1; transform: scale(1); }
+            50% { opacity: 0.5; transform: scale(1.2); }
+        }
+
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+            padding: 2rem;
+        }
+
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+            gap: 1.5rem;
+            margin-bottom: 2rem;
+        }
+
+        .stat-card {
+            background: var(--bg-card);
+            border: 1px solid var(--border-color);
+            border-radius: 16px;
+            padding: 1.5rem;
+            position: relative;
+            overflow: hidden;
+            transition: transform 0.3s, box-shadow 0.3s;
+        }
+
+        .stat-card:hover {
+            transform: translateY(-4px);
+            box-shadow: 0 20px 40px rgba(0, 0, 0, 0.3);
+        }
+
+        .stat-card::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 3px;
+            background: var(--gradient-1);
+        }
+
+        .stat-card:nth-child(2)::before { background: var(--gradient-2); }
+        .stat-card:nth-child(3)::before { background: var(--gradient-3); }
+        .stat-card:nth-child(4)::before { background: linear-gradient(135deg, #f59e0b, #ef4444); }
+
+        .stat-icon {
+            width: 48px;
+            height: 48px;
+            border-radius: 12px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.5rem;
+            margin-bottom: 1rem;
+            background: rgba(59, 130, 246, 0.1);
+            color: var(--accent-blue);
+        }
+
+        .stat-card:nth-child(2) .stat-icon { background: rgba(245, 158, 11, 0.1); color: var(--accent-orange); }
+        .stat-card:nth-child(3) .stat-icon { background: rgba(16, 185, 129, 0.1); color: var(--accent-green); }
+        .stat-card:nth-child(4) .stat-icon { background: rgba(139, 92, 246, 0.1); color: var(--accent-purple); }
+
+        .stat-value {
+            font-size: 2rem;
+            font-weight: 700;
+            margin-bottom: 0.25rem;
+        }
+
+        .stat-label {
+            color: var(--text-secondary);
+            font-size: 0.9rem;
+            margin-bottom: 0.5rem;
+        }
+
+        .stat-change {
+            font-size: 0.85rem;
+            font-weight: 600;
+            display: flex;
+            align-items: center;
+            gap: 4px;
+        }
+
+        .stat-change.positive { color: var(--accent-green); }
+        .stat-change.negative { color: var(--accent-red); }
+
+        .charts-grid {
+            display: grid;
+            grid-template-columns: 2fr 1fr;
+            gap: 1.5rem;
+            margin-bottom: 2rem;
+        }
+
+        .chart-card {
+            background: var(--bg-card);
+            border: 1px solid var(--border-color);
+            border-radius: 16px;
+            padding: 1.5rem;
+        }
+
+        .chart-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 1.5rem;
+        }
+
+        .chart-title {
+            font-size: 1.1rem;
+            font-weight: 600;
+        }
+
+        .chart-filters {
+            display: flex;
+            gap: 0.5rem;
+        }
+
+        .filter-btn {
+            background: var(--bg-secondary);
+            border: 1px solid var(--border-color);
+            color: var(--text-secondary);
+            padding: 6px 14px;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 0.85rem;
+            transition: all 0.3s;
+        }
+
+        .filter-btn:hover, .filter-btn.active {
+            background: var(--accent-blue);
+            color: white;
+            border-color: var(--accent-blue);
+        }
+
+        .markets-section {
+            background: var(--bg-card);
+            border: 1px solid var(--border-color);
+            border-radius: 16px;
+            padding: 1.5rem;
+            margin-bottom: 2rem;
+        }
+
+        .section-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 1.5rem;
+            flex-wrap: wrap;
+            gap: 1rem;
+        }
+
+        .section-title {
+            font-size: 1.25rem;
+            font-weight: 700;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .section-title i {
+            color: var(--accent-blue);
+        }
+
+        .search-bar {
+            display: flex;
+            align-items: center;
+            background: var(--bg-secondary);
+            border: 1px solid var(--border-color);
+            border-radius: 10px;
+            padding: 0.6rem 1rem;
+            width: 300px;
+            max-width: 100%;
+        }
+
+        .search-bar i {
+            color: var(--text-secondary);
+            margin-right: 10px;
+        }
+
+        .search-bar input {
+            background: none;
+            border: none;
+            color: var(--text-primary);
+            outline: none;
+            width: 100%;
+            font-size: 0.9rem;
+        }
+
+        .search-bar input::placeholder {
+            color: var(--text-secondary);
+        }
+
+        .category-tabs {
+            display: flex;
+            gap: 0.5rem;
+            margin-bottom: 1.5rem;
+            flex-wrap: wrap;
+        }
+
+        .tab-btn {
+            background: var(--bg-secondary);
+            border: 1px solid var(--border-color);
+            color: var(--text-secondary);
+            padding: 8px 18px;
+            border-radius: 10px;
+            cursor: pointer;
+            font-size: 0.9rem;
+            font-weight: 500;
+            transition: all 0.3s;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .tab-btn:hover, .tab-btn.active {
+            background: var(--accent-blue);
+            color: white;
+            border-color: var(--accent-blue);
+        }
+
+        .markets-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(350px, 1fr));
+            gap: 1rem;
+        }
+
+        .market-card {
+            background: var(--bg-secondary);
+            border: 1px solid var(--border-color);
+            border-radius: 14px;
+            padding: 1.25rem;
+            transition: all 0.3s;
+            cursor: pointer;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .market-card:hover {
+            border-color: var(--accent-blue);
+            transform: translateY(-2px);
+            box-shadow: 0 10px 30px rgba(59, 130, 246, 0.1);
+        }
+
+        .market-card.trending::after {
+            content: '🔥 Trending';
+            position: absolute;
+            top: 10px;
+            right: 10px;
+            background: linear-gradient(135deg, #f59e0b, #ef4444);
+            color: white;
+            padding: 4px 10px;
+            border-radius: 6px;
+            font-size: 0.75rem;
+            font-weight: 700;
+        }
+
+        .market-header {
+            display: flex;
+            align-items: flex-start;
+            gap: 12px;
+            margin-bottom: 1rem;
+        }
+
+        .market-icon {
+            width: 44px;
+            height: 44px;
+            border-radius: 10px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.3rem;
+            flex-shrink: 0;
+        }
+
+        .market-icon.politics { background: rgba(59, 130, 246, 0.15); }
+        .market-icon.crypto { background: rgba(245, 158, 11, 0.15); }
+        .market-icon.sports { background: rgba(16, 185, 129, 0.15); }
+        .market-icon.tech { background: rgba(139, 92, 246, 0.15); }
+        .market-icon.entertainment { background: rgba(236, 72, 153, 0.15); }
+
+        .market-info {
+            flex: 1;
+            min-width: 0;
+        }
+
+        .market-title {
+            font-weight: 600;
+            font-size: 0.95rem;
+            line-height: 1.4;
+            margin-bottom: 4px;
+            display: -webkit-box;
+            -webkit-line-clamp: 2;
+            -webkit-box-orient: vertical;
+            overflow: hidden;
+        }
+
+        .market-category {
+            font-size: 0.8rem;
+            color: var(--text-secondary);
+            display: flex;
+            align-items: center;
+            gap: 4px;
+        }
+
+        .market-stats {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 1rem;
+        }
+
+        .market-stat {
+            text-align: center;
+        }
+
+        .market-stat-value {
+            font-size: 1.1rem;
+            font-weight: 700;
+        }
+
+        .market-stat-label {
+            font-size: 0.75rem;
+            color: var(--text-secondary);
+            margin-top: 2px;
+        }
+
+        .probability-bar {
+            height: 8px;
+            background: var(--bg-primary);
+            border-radius: 4px;
+            overflow: hidden;
+            margin-bottom: 0.5rem;
+            position: relative;
+        }
+
+        .probability-fill {
+            height: 100%;
+            border-radius: 4px;
+            transition: width 1s ease;
+            position: relative;
+        }
+
+        .probability-fill.yes { background: linear-gradient(90deg, var(--accent-green), #34d399); }
+        .probability-fill.no { background: linear-gradient(90deg, var(--accent-red), #f87171); }
+
+        .probability-labels {
+            display: flex;
+            justify-content: space-between;
+            font-size: 0.8rem;
+        }
+
+        .probability-labels .yes { color: var(--accent-green); }
+        .probability-labels .no { color: var(--accent-red); }
+
+        .mini-chart {
+            height: 40px;
+            margin-top: 0.75rem;
+        }
+
+        .trades-table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+
+        .trades-table th {
+            text-align: left;
+            padding: 12px 16px;
+            color: var(--text-secondary);
+            font-weight: 500;
+            font-size: 0.85rem;
+            border-bottom: 1px solid var(--border-color);
+        }
+
+        .trades-table td {
+            padding: 14px 16px;
+            border-bottom: 1px solid var(--border-color);
+            font-size: 0.9rem;
+        }
+
+        .trades-table tr:last-child td {
+            border-bottom: none;
+        }
+
+        .trades-table tr:hover td {
+            background: var(--bg-secondary);
+        }
+
+        .trade-type {
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            padding: 4px 10px;
+            border-radius: 6px;
+            font-size: 0.8rem;
+            font-weight: 600;
+        }
+
+        .trade-type.buy {
+            background: rgba(16, 185, 129, 0.15);
+            color: var(--accent-green);
+        }
+
+        .trade-type.sell {
+            background: rgba(239, 68, 68, 0.15);
+            color: var(--accent-red);
+        }
+
+        .address {
+            font-family: monospace;
+            color: var(--accent-blue);
+            cursor: pointer;
+        }
+
+        .address:hover {
+            text-decoration: underline;
+        }
+
+        .footer {
+            text-align: center;
+            padding: 2rem;
+            color: var(--text-secondary);
+            font-size: 0.85rem;
+            border-top: 1px solid var(--border-color);
+            margin-top: 2rem;
+        }
+
+        .footer a {
+            color: var(--accent-blue);
+            text-decoration: none;
+        }
+
+        @media (max-width: 768px) {
+            .navbar {
+                padding: 1rem;
+            }
+
+            .nav-links {
+                display: none;
+            }
+
+            .container {
+                padding: 1rem;
+            }
+
+            .charts-grid {
+                grid-template-columns: 1fr;
+            }
+
+            .markets-grid {
+                grid-template-columns: 1fr;
+            }
+
+            .search-bar {
+                width: 100%;
+            }
+
+            .section-header {
+                flex-direction: column;
+                align-items: flex-start;
+            }
+        }
+
+        ::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+
+        ::-webkit-scrollbar-track {
+            background: var(--bg-primary);
+        }
+
+        ::-webkit-scrollbar-thumb {
+            background: var(--border-color);
+            border-radius: 4px;
+        }
+
+        ::-webkit-scrollbar-thumb:hover {
+            background: #4a5568;
+        }
+
+        .loading {
+            display: inline-block;
+            width: 20px;
+            height: 20px;
+            border: 2px solid var(--border-color);
+            border-top-color: var(--accent-blue);
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+        }
+
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+    </style>
+</head>
+<body>
+    <div class="bg-animation"></div>
+
+    <nav class="navbar">
+        <div class="logo">
+            <i class="fas fa-chart-line"></i>
+            <span>PolyDash</span>
+        </div>
+        <div class="nav-links">
+            <a href="#" class="active">Overview</a>
+            <a href="#">Hot Markets</a>
+            <a href="#">Recent Trades</a>
+            <a href="#">Analytics</a>
+        </div>
+        <div class="live-indicator">
+            <div class="live-dot"></div>
+            <span>Live Data</span>
+        </div>
+    </nav>
+
+    <div class="container">
+        <div class="stats-grid">
+            <div class="stat-card">
+                <div class="stat-icon"><i class="fas fa-dollar-sign"></i></div>
+                <div class="stat-value" id="totalVolume">$892.4M</div>
+                <div class="stat-label">Total Volume</div>
+                <div class="stat-change positive">
+                    <i class="fas fa-arrow-up"></i> +12.5% this week
+                </div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-icon"><i class="fas fa-fire"></i></div>
+                <div class="stat-value" id="activeMarkets">1,247</div>
+                <div class="stat-label">Active Markets</div>
+                <div class="stat-change positive">
+                    <i class="fas fa-arrow-up"></i> +89 new
+                </div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-icon"><i class="fas fa-users"></i></div>
+                <div class="stat-value" id="activeUsers">45.2K</div>
+                <div class="stat-label">Active Traders</div>
+                <div class="stat-change positive">
+                    <i class="fas fa-arrow-up"></i> +5.3% today
+                </div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-icon"><i class="fas fa-bolt"></i></div>
+                <div class="stat-value" id="latestTrade">2s</div>
+                <div class="stat-label">Latest Trade</div>
+                <div class="stat-change positive">
+                    <i class="fas fa-check-circle"></i> Real-time
+                </div>
+            </div>
+        </div>
+
+        <div class="charts-grid">
+            <div class="chart-card">
+                <div class="chart-header">
+                    <div class="chart-title">📊 Volume Trend</div>
+                    <div class="chart-filters">
+                        <button class="filter-btn active" onclick="updateVolumeChart('24h')">24H</button>
+                        <button class="filter-btn" onclick="updateVolumeChart('7d')">7D</button>
+                        <button class="filter-btn" onclick="updateVolumeChart('30d')">30D</button>
+                    </div>
+                </div>
+                <canvas id="volumeChart" height="120"></canvas>
+            </div>
+            <div class="chart-card">
+                <div class="chart-header">
+                    <div class="chart-title">🥧 Market Categories</div>
+                </div>
+                <canvas id="categoryChart" height="200"></canvas>
+            </div>
+        </div>
+
+        <div class="markets-section">
+            <div class="section-header">
+                <div class="section-title">
+                    <i class="fas fa-list-alt"></i>
+                    Trending Prediction Markets
+                </div>
+                <div class="search-bar">
+                    <i class="fas fa-search"></i>
+                    <input type="text" placeholder="Search markets..." id="searchInput" onkeyup="filterMarkets()">
+                </div>
+            </div>
+
+            <div class="category-tabs">
+                <button class="tab-btn active" onclick="filterByCategory('all')">
+                    <i class="fas fa-th-large"></i> All
+                </button>
+                <button class="tab-btn" onclick="filterByCategory('politics')">
+                    <i class="fas fa-landmark"></i> Politics
+                </button>
+                <button class="tab-btn" onclick="filterByCategory('crypto')">
+                    <i class="fab fa-bitcoin"></i> Crypto
+                </button>
+                <button class="tab-btn" onclick="filterByCategory('sports')">
+                    <i class="fas fa-futbol"></i> Sports
+                </button>
+                <button class="tab-btn" onclick="filterByCategory('tech')">
+                    <i class="fas fa-microchip"></i> Tech
+                </button>
+                <button class="tab-btn" onclick="filterByCategory('entertainment')">
+                    <i class="fas fa-film"></i> Entertainment
+                </button>
+            </div>
+
+            <div class="markets-grid" id="marketsGrid"></div>
+        </div>
+
+        <div class="markets-section">
+            <div class="section-header">
+                <div class="section-title">
+                    <i class="fas fa-exchange-alt"></i>
+                    Latest Trades
+                </div>
+            </div>
+            <div style="overflow-x: auto;">
+                <table class="trades-table" id="tradesTable">
+                    <thead>
+                        <tr>
+                            <th>Time</th>
+                            <th>Market</th>
+                            <th>Type</th>
+                            <th>Amount</th>
+                            <th>Price</th>
+                            <th>Trader</th>
+                        </tr>
+                    </thead>
+                    <tbody id="tradesBody"></tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <div class="footer">
+        <p>PolyDash - Prediction Market Analytics Dashboard | Data for educational purposes</p>
+        <p style="margin-top: 8px;">Built with ❤️ | Demo data</p>
+    </div>
+
+    <script>
+        const marketsData = [
+            {
+                id: 1,
+                title: "Will Trump win the 2028 US Presidential Election?",
+                category: "politics",
+                categoryLabel: "Politics",
+                icon: "🇺🇸",
+                iconClass: "politics",
+                yesProbability: 62,
+                volume: "$45.2M",
+                traders: 12450,
+                change: "+3.2%",
+                trending: true,
+                priceHistory: [55, 57, 58, 56, 59, 60, 61, 62, 61, 62, 63, 62]
+            },
+            {
+                id: 2,
+                title: "Will Bitcoin exceed $150,000 by end of 2025?",
+                category: "crypto",
+                categoryLabel: "Crypto",
+                icon: "₿",
+                iconClass: "crypto",
+                yesProbability: 38,
+                volume: "$32.8M",
+                traders: 8920,
+                change: "-2.1%",
+                trending: true,
+                priceHistory: [42, 41, 40, 39, 40, 38, 37, 38, 39, 38, 38, 38]
+            },
+            {
+                id: 3,
+                title: "Will Brazil win the 2026 FIFA World Cup?",
+                category: "sports",
+                categoryLabel: "Sports",
+                icon: "⚽",
+                iconClass: "sports",
+                yesProbability: 18,
+                volume: "$12.5M",
+                traders: 5670,
+                change: "+0.8%",
+                trending: false,
+                priceHistory: [15, 16, 16, 17, 17, 18, 18, 17, 18, 18, 19, 18]
+            },
+            {
+                id: 4,
+                title: "Will OpenAI release GPT-5 in 2025?",
+                category: "tech",
+                categoryLabel: "Tech",
+                icon: "🤖",
+                iconClass: "tech",
+                yesProbability: 71,
+                volume: "$28.6M",
+                traders: 10340,
+                change: "+5.4%",
+                trending: true,
+                priceHistory: [65, 66, 67, 68, 69, 70, 70, 71, 70, 71, 72, 71]
+            },
+            {
+                id: 5,
+                title: "Will Avatar 3 gross over $2 billion worldwide?",
+                category: "entertainment",
+                categoryLabel: "Entertainment",
+                icon: "🎬",
+                iconClass: "entertainment",
+                yesProbability: 45,
+                volume: "$8.3M",
+                traders: 3450,
+                change: "-1.5%",
+                trending: false,
+                priceHistory: [48, 47, 46, 45, 45, 46, 45, 44, 45, 45, 46, 45]
+            },
+            {
+                id: 6,
+                title: "Will the Fed cut rates more than 3 times in 2025?",
+                category: "politics",
+                categoryLabel: "Politics",
+                icon: "🏛️",
+                iconClass: "politics",
+                yesProbability: 28,
+                volume: "$18.9M",
+                traders: 7890,
+                change: "+1.2%",
+                trending: false,
+                priceHistory: [25, 26, 26, 27, 27, 28, 28, 27, 28, 28, 29, 28]
+            },
+            {
+                id: 7,
+                title: "Will Ethereum exceed $5,000 in Q4 2025?",
+                category: "crypto",
+                categoryLabel: "Crypto",
+                icon: "Ξ",
+                iconClass: "crypto",
+                yesProbability: 52,
+                volume: "$22.1M",
+                traders: 9120,
+                change: "+0.5%",
+                trending: false,
+                priceHistory: [50, 51, 51, 52, 52, 51, 52, 53, 52, 52, 52, 52]
+            },
+            {
+                id: 8,
+                title: "Will Apple release AI glasses in 2025?",
+                category: "tech",
+                categoryLabel: "Tech",
+                icon: "🍎",
+                iconClass: "tech",
+                yesProbability: 15,
+                volume: "$6.7M",
+                traders: 4230,
+                change: "-0.3%",
+                trending: false,
+                priceHistory: [16, 16, 15, 15, 15, 14, 15, 15, 15, 15, 15, 15]
+            }
+        ];
+
+        const tradesData = [
+            { time: "2s ago", market: "Trump wins 2028...", type: "buy", amount: "$5,000", price: "$0.62", address: "0x7a2f...9c4d" },
+            { time: "15s ago", market: "Bitcoin > $150K...", type: "sell", amount: "$12,000", price: "$0.38", address: "0x3b8e...1f2a" },
+            { time: "32s ago", market: "OpenAI GPT-5...", type: "buy", amount: "$3,200", price: "$0.71", address: "0x9d1c...5e7b" },
+            { time: "1m ago", market: "Brazil World Cup...", type: "buy", amount: "$1,800", price: "$0.18", address: "0x2f5a...8c3e" },
+            { time: "2m ago", market: "Fed cuts 3x...", type: "sell", amount: "$8,500", price: "$0.28", address: "0x6b4d...2a9f" },
+            { time: "3m ago", market: "Ethereum > $5K...", type: "buy", amount: "$4,000", price: "$0.52", address: "0x1e8c...7d3b" },
+            { time: "5m ago", market: "Avatar 3 > $2B...", type: "sell", amount: "$2,100", price: "$0.45", address: "0x4a7f...6e2c" },
+            { time: "6m ago", market: "Apple AI glasses...", type: "buy", amount: "$900", price: "$0.15", address: "0x8c3b...1a5d" }
+        ];
+
+        let currentCategory = 'all';
+        let volumeChartInstance = null;
+        let categoryChartInstance = null;
+
+        function renderMarkets(filter = '') {
+            const grid = document.getElementById('marketsGrid');
+            grid.innerHTML = '';
+
+            let filtered = marketsData;
+            if (currentCategory !== 'all') {
+                filtered = filtered.filter(m => m.category === currentCategory);
+            }
+            if (filter) {
+                filtered = filtered.filter(m => m.title.toLowerCase().includes(filter.toLowerCase()));
+            }
+
+            filtered.forEach(market => {
+                const card = document.createElement('div');
+                card.className = `market-card ${market.trending ? 'trending' : ''}`;
+                card.innerHTML = `
+                    <div class="market-header">
+                        <div class="market-icon ${market.iconClass}">${market.icon}</div>
+                        <div class="market-info">
+                            <div class="market-title">${market.title}</div>
+                            <div class="market-category">
+                                <i class="fas fa-tag"></i> ${market.categoryLabel}
+                            </div>
+                        </div>
+                    </div>
+                    <div class="market-stats">
+                        <div class="market-stat">
+                            <div class="market-stat-value" style="color: ${market.yesProbability >= 50 ? 'var(--accent-green)' : 'var(--accent-red)'}">${market.yesProbability}%</div>
+                            <div class="market-stat-label">Yes Probability</div>
+                        </div>
+                        <div class="market-stat">
+                            <div class="market-stat-value">${market.volume}</div>
+                            <div class="market-stat-label">Volume</div>
+                        </div>
+                        <div class="market-stat">
+                            <div class="market-stat-value">${market.traders.toLocaleString()}</div>
+                            <div class="market-stat-label">Traders</div>
+                        </div>
+                        <div class="market-stat">
+                            <div class="market-stat-value" style="color: ${market.change.startsWith('+') ? 'var(--accent-green)' : 'var(--accent-red)'}">${market.change}</div>
+                            <div class="market-stat-label">24h Change</div>
+                        </div>
+                    </div>
+                    <div class="probability-bar">
+                        <div class="probability-fill yes" style="width: ${market.yesProbability}%"></div>
+                    </div>
+                    <div class="probability-labels">
+                        <span class="yes">Yes ${market.yesProbability}¢</span>
+                        <span class="no">No ${100 - market.yesProbability}¢</span>
+                    </div>
+                    <canvas class="mini-chart" id="miniChart${market.id}"></canvas>
+                `;
+                grid.appendChild(card);
+
+                setTimeout(() => {
+                    const ctx = document.getElementById(`miniChart${market.id}`).getContext('2d');
+                    new Chart(ctx, {
+                        type: 'line',
+                        data: {
+                            labels: Array(12).fill(''),
+                            datasets: [{
+                                data: market.priceHistory,
+                                borderColor: market.yesProbability >= 50 ? 'var(--accent-green)' : 'var(--accent-red)',
+                                borderWidth: 2,
+                                pointRadius: 0,
+                                tension: 0.4,
+                                fill: true,
+                                backgroundColor: market.yesProbability >= 50 ? 'rgba(16, 185, 129, 0.1)' : 'rgba(239, 68, 68, 0.1)'
+                            }]
+                        },
+                        options: {
+                            responsive: true,
+                            maintainAspectRatio: false,
+                            plugins: { legend: { display: false } },
+                            scales: { x: { display: false }, y: { display: false } },
+                            animation: { duration: 1500 }
+                        }
+                    });
+                }, 100);
+            });
+        }
+
+        function renderTrades() {
+            const tbody = document.getElementById('tradesBody');
+            tbody.innerHTML = tradesData.map(trade => `
+                <tr>
+                    <td>${trade.time}</td>
+                    <td>${trade.market}</td>
+                    <td><span class="trade-type ${trade.type}">${trade.type === 'buy' ? 'Buy Yes' : 'Sell Yes'}</span></td>
+                    <td>${trade.amount}</td>
+                    <td>${trade.price}</td>
+                    <td><span class="address">${trade.address}</span></td>
+                </tr>
+            `).join('');
+        }
+
+        function initVolumeChart() {
+            const ctx = document.getElementById('volumeChart').getContext('2d');
+            const labels = Array.from({length: 24}, (_, i) => `${i}:00`);
+            const data = [45, 52, 48, 55, 62, 58, 71, 85, 92, 88, 95, 102, 98, 105, 112, 108, 115, 120, 118, 125, 130, 128, 135, 142];
+
+            volumeChartInstance = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: labels,
+                    datasets: [{
+                        label: 'Volume (Millions USD)',
+                        data: data,
+                        borderColor: '#3b82f6',
+                        backgroundColor: 'rgba(59, 130, 246, 0.1)',
+                        borderWidth: 3,
+                        fill: true,
+                        tension: 0.4,
+                        pointBackgroundColor: '#3b82f6',
+                        pointBorderColor: '#fff',
+                        pointBorderWidth: 2,
+                        pointRadius: 4,
+                        pointHoverRadius: 6
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { display: false }
+                    },
+                    scales: {
+                        x: {
+                            grid: { color: 'rgba(255,255,255,0.05)' },
+                            ticks: { color: '#94a3b8', maxTicksLimit: 8 }
+                        },
+                        y: {
+                            grid: { color: 'rgba(255,255,255,0.05)' },
+                            ticks: { color: '#94a3b8', callback: v => '$' + v + 'M' }
+                        }
+                    },
+                    interaction: {
+                        intersect: false,
+                        mode: 'index'
+                    }
+                }
+            });
+        }
+
+        function initCategoryChart() {
+            const ctx = document.getElementById('categoryChart').getContext('2d');
+            categoryChartInstance = new Chart(ctx, {
+                type: 'doughnut',
+                data: {
+                    labels: ['Politics', 'Crypto', 'Sports', 'Tech', 'Entertainment'],
+                    datasets: [{
+                        data: [35, 28, 12, 18, 7],
+                        backgroundColor: [
+                            '#3b82f6',
+                            '#f59e0b',
+                            '#10b981',
+                            '#8b5cf6',
+                            '#ec4899'
+                        ],
+                        borderWidth: 0,
+                        hoverOffset: 10
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            position: 'right',
+                            labels: {
+                                color: '#94a3b8',
+                                padding: 15,
+                                font: { size: 12 }
+                            }
+                        }
+                    },
+                    cutout: '65%'
+                }
+            });
+        }
+
+        function updateVolumeChart(period) {
+            document.querySelectorAll('.filter-btn').forEach(btn => btn.classList.remove('active'));
+            event.target.classList.add('active');
+
+            let labels, data;
+            if (period === '24h') {
+                labels = Array.from({length: 24}, (_, i) => `${i}:00`);
+                data = [45, 52, 48, 55, 62, 58, 71, 85, 92, 88, 95, 102, 98, 105, 112, 108, 115, 120, 118, 125, 130, 128, 135, 142];
+            } else if (period === '7d') {
+                labels = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+                data = [850, 920, 880, 950, 1020, 1100, 1080];
+            } else {
+                labels = Array.from({length: 30}, (_, i) => `${i+1}d`);
+                data = Array.from({length: 30}, () => Math.floor(Math.random() * 50) + 80);
+            }
+
+            volumeChartInstance.data.labels = labels;
+            volumeChartInstance.data.datasets[0].data = data;
+            volumeChartInstance.update();
+        }
+
+        function filterByCategory(category) {
+            currentCategory = category;
+            document.querySelectorAll('.tab-btn').forEach(btn => btn.classList.remove('active'));
+            event.target.closest('.tab-btn').classList.add('active');
+            renderMarkets(document.getElementById('searchInput').value);
+        }
+
+        function filterMarkets() {
+            const searchTerm = document.getElementById('searchInput').value;
+            renderMarkets(searchTerm);
+        }
+
+        function simulateRealTimeUpdates() {
+            const times = ["Just now", "1s ago", "3s ago", "5s ago", "8s ago", "12s ago"];
+            setInterval(() => {
+                document.getElementById('latestTrade').textContent = times[Math.floor(Math.random() * times.length)];
+            }, 3000);
+
+            setInterval(() => {
+                const totalVolume = document.getElementById('totalVolume');
+                const current = parseFloat(totalVolume.textContent.replace('$', '').replace('M', ''));
+                const change = (Math.random() - 0.5) * 0.5;
+                totalVolume.textContent = `$${(current + change).toFixed(1)}M`;
+            }, 5000);
+        }
+
+        document.addEventListener('DOMContentLoaded', () => {
+            renderMarkets();
+            renderTrades();
+            initVolumeChart();
+            initCategoryChart();
+            simulateRealTimeUpdates();
+        });
+    </script>
+</body>
+</html>
